@@ -2860,16 +2860,29 @@ ssize_t sendmsg(int sockfd, const struct msghdr *msg, int flags) {
 		req.len += msg->msg_iov[i].iov_len;
 	}
 
+	ts_flags = sockets[s].ts_flags;
+
+	for (cmsg = CMSG_FIRSTHDR(msg); cmsg; cmsg = CMSG_NXTHDR((struct msghdr *)msg, cmsg)) {
+		int flags;
+
+		if (cmsg->cmsg_level != SOL_SOCKET || cmsg->cmsg_type != SCM_TIMESTAMPING)
+			continue;
+
+		memcpy(&flags, CMSG_DATA(cmsg), sizeof (flags));
+
+		if (flags & ~SOF_TIMESTAMPING_TX_RECORD_MASK) {
+			errno = EINVAL;
+			return -1;
+		}
+
+		ts_flags &= ~SOF_TIMESTAMPING_TX_RECORD_MASK;
+		ts_flags |= flags;
+	}
+
 	make_request(REQ_SEND, &req, offsetof(struct Request_send, data) + req.len, NULL, 0);
 
 	write_pcap_packet(sockets[s].type, req.subnet, node, req.to,
 			  req.src_port, req.dst_port, req.data, req.len);
-
-	ts_flags = sockets[s].ts_flags;
-	for (cmsg = CMSG_FIRSTHDR(msg); cmsg; cmsg = CMSG_NXTHDR((struct msghdr *)msg, cmsg)) {
-		if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SCM_TIMESTAMPING)
-			memcpy(&ts_flags, CMSG_DATA(cmsg), sizeof (ts_flags));
-	}
 
 	if (ts_flags & (SOF_TIMESTAMPING_TX_SOFTWARE | SOF_TIMESTAMPING_TX_HARDWARE)) {
 		struct message *last_ts_msg = &sockets[s].last_ts_msg;
