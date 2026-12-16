@@ -124,6 +124,11 @@
 #define HAVE_STAT
 #endif
 
+#ifndef SOF_TIMESTAMPING_TX_RECORD_MASK
+#define SOF_TIMESTAMPING_TX_RECORD_MASK	(SOF_TIMESTAMPING_TX_HARDWARE | \
+					 SOF_TIMESTAMPING_TX_SOFTWARE)
+#endif
+
 static FILE *(*_fopen)(const char *path, const char *mode);
 static FILE *(*_fdopen)(int fd, const char *mode);
 static size_t (*_fread)(void *ptr, size_t size, size_t nmemb, FILE *stream);
